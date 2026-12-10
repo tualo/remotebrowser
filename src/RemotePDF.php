@@ -43,7 +43,7 @@ class RemotePDF
     /**
      * @return array{filename: string, title: string, contenttype: string, filesize: int|false}
      */
-    public static function get(string $tablename, string $template, string $id, bool $getTitle = false): mixed
+    public static function get(string $tablename, string $template, string $id, bool $getTitle = false, $output = 'pdf'): mixed
     {
         $db = self::db();
         $reportPath = '/pugreporthtml/' . $tablename . '/' . $template . '/' . $id;
@@ -79,14 +79,16 @@ class RemotePDF
             session_write_close();
         }
 
-        try {
-            self::renderPdf($url, $token, $localfilename);
-        } finally {
-            if ($sessionWasActive) {
-                @session_start();
-            }
-            if ($token !== '') {
-                $session->removeToken($token);
+        if ($output !== 'pdf') {
+            try {
+                self::renderPdf($url, $token, $localfilename);
+            } finally {
+                if ($sessionWasActive) {
+                    @session_start();
+                }
+                if ($token !== '') {
+                    $session->removeToken($token);
+                }
             }
         }
 
