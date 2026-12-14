@@ -5,6 +5,7 @@ namespace Tualo\Office\RemoteBrowser\Routes;
 use Tualo\Office\Basic\Route as BasicRoute;
 use Tualo\Office\Basic\TualoApplication as App;
 use Tualo\Office\RemoteBrowser\Diagnostics;
+use Tualo\Office\RemoteBrowser\RemotePDF;
 
 class Check extends \Tualo\Office\Basic\RouteWrapper
 {
@@ -12,9 +13,20 @@ class Check extends \Tualo\Office\Basic\RouteWrapper
     {
         BasicRoute::add('/remote/check', function () {
             $path = strtok($_SERVER['REQUEST_URI'], '?');
-            $sampleUrl = $_SERVER['REQUEST_SCHEME'] . '://' . $_SERVER['HTTP_HOST'] . $path . '/sample';
-
+            try {
+                $sampleUrl = RemotePDF::callbackOrigin() . $path . '/sample';
+            } catch (\InvalidArgumentException $e) {
+                $sampleUrl = null;
+                $configurationError = [
+                    'level' => Diagnostics::ERROR,
+                    'check' => 'callback_scheme',
+                    'message' => $e->getMessage(),
+                ];
+            }
             $results = Diagnostics::run($sampleUrl);
+            if (isset($configurationError)) {
+                array_unshift($results, $configurationError);
+            }
             $errors = array_values(array_filter($results, fn($r) => $r['level'] === Diagnostics::ERROR));
 
             App::contenttype('application/json');

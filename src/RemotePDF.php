@@ -28,6 +28,7 @@ use Tualo\Office\PUG\PUGRenderingHelper;
  * | `remote_service`         | `''`    | Basis-URL eines externen PDF-Dienstes (`POST /pdf` mit `{url, cookies}`).    |
  * |                          |         | Leer: es wird direkt lokal per Browsershot gerendert.                        |
  * | `remote_service_timeout` | `3.0`   | Timeout für den Remote-Service in Sekunden.                                  |
+ * | `callback_scheme`        | `''`    | `https` bei TLS vor dem PHP-Server; leer übernimmt `REQUEST_SCHEME`.        |
  * | `chrome_path`            | –       | Pfad zur Chrome/Chromium-Binary, z. B. `$(which chromium)`.                  |
  * | `node_binary`            | –       | Pfad zur Node-Binary, z. B. `$(which node)`.                                 |
  * | `npm_binary`             | –       | Pfad zur npm-Binary, z. B. `$(which npm)`.                                   |
@@ -49,6 +50,7 @@ class RemotePDF
             throw new \InvalidArgumentException('Only PDF output is supported.');
         }
 
+        $url = self::callbackOrigin() . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/');
         $db = self::db();
         $reportPath = '/pugreporthtml/' . $tablename . '/' . $template . '/' . $id;
         $localfilename = self::tempPath() . '/' . $db->singleValue('select uuid() s', [], 's') . '.pdf';
@@ -74,8 +76,9 @@ class RemotePDF
                 'Server',
             );
             $session->oauthSingleUse($token);
+            $url .= '/~/' . $token;
         }
-        $url = self::reportUrl($reportPath, $token);
+        $url .= $db->singleValue('select @sessionid s', [], 's') . $reportPath;
 
         // the browser requests the page with our session cookie; keeping the lock would deadlock
         $sessionWasActive = session_status() === PHP_SESSION_ACTIVE;
@@ -221,13 +224,16 @@ class RemotePDF
         return '';
     }
 
-    private static function reportUrl(string $reportPath, string $token): string
+    public static function callbackOrigin(): string
     {
-        $url = $_SERVER['REQUEST_SCHEME'] . '://' . $_SERVER['HTTP_HOST'] . dirname($_SERVER['SCRIPT_NAME']);
-        if ($token !== '') {
-            $url .= '/~/' . $token;
+        $scheme = self::setting('callback_scheme');
+        if ($scheme === '') {
+            $scheme = $_SERVER['REQUEST_SCHEME'];
         }
-        return $url . self::db()->singleValue('select @sessionid s', [], 's') . $reportPath;
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            throw new \InvalidArgumentException('Das Callback-Protokoll muss http oder https sein (browsershot.callback_scheme).');
+        }
+        return $scheme . '://' . $_SERVER['HTTP_HOST'];
     }
 
     public static function setting(string $key, string $default = ''): string
