@@ -39,6 +39,7 @@ Alle Einstellungen liegen in der Sektion `browsershot`:
 
 ## Hinweise
 
+- `RemotePDF::get()` rendert standardmäßig PDF; andere Ausgabeformate werden nicht unterstützt.
 - Der Browser ruft `/pugreporthtml/{tablename}/{template}/{id}` mit der Session des Aufrufers auf. Die PHP-Session wird dafür während der PDF-Erzeugung freigegeben, sonst blockiert der Session-Lock (`Navigation timeout`).
 - Bei OAuth-Sitzungen wird statt des Session-Cookies ein Einmal-Token in die URL eingebaut und danach wieder entfernt.
 - Der Server muss sich selbst unter `REQUEST_SCHEME://HTTP_HOST` erreichen können.

@@ -45,6 +45,10 @@ class RemotePDF
      */
     public static function get(string $tablename, string $template, string $id, bool $getTitle = false, $output = 'pdf'): mixed
     {
+        if ($output !== 'pdf') {
+            throw new \InvalidArgumentException('Only PDF output is supported.');
+        }
+
         $db = self::db();
         $reportPath = '/pugreporthtml/' . $tablename . '/' . $template . '/' . $id;
         $localfilename = self::tempPath() . '/' . $db->singleValue('select uuid() s', [], 's') . '.pdf';
@@ -79,17 +83,19 @@ class RemotePDF
             session_write_close();
         }
 
-        if ($output !== 'pdf') {
-            try {
-                self::renderPdf($url, $token, $localfilename);
-            } finally {
-                if ($sessionWasActive) {
-                    @session_start();
-                }
-                if ($token !== '') {
-                    $session->removeToken($token);
-                }
+        try {
+            self::renderPdf($url, $token, $localfilename);
+        } finally {
+            if ($sessionWasActive) {
+                @session_start();
             }
+            if ($token !== '') {
+                $session->removeToken($token);
+            }
+        }
+
+        if (!file_exists($localfilename)) {
+            throw new \RuntimeException("Failed to generate PDF: " . basename($localfilename));
         }
 
         return [
